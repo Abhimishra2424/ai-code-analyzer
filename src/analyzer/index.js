@@ -149,7 +149,8 @@ async mlAnalyze(projectData) {
         console.log(`Analyzing line ${i + 1}: ${line.substring(0, 50)}...`);
         const severity = await this.mlModel.analyze(line);
         
-        if (severity !== 'low') {
+        // Only add issues that are not low severity
+        if (severity && severity !== 'low') {
           issues[severity].push({
             file: file.path,
             line: i + 1,
@@ -161,7 +162,6 @@ async mlAnalyze(projectData) {
         }
       } catch (error) {
         console.error(`Error analyzing line: ${error.message}`);
-        console.error(`Stack trace: ${error.stack}`);
         // Continue with next line instead of failing the entire analysis
       }
     }
@@ -170,17 +170,18 @@ async mlAnalyze(projectData) {
   return issues;
 }
 
-  combineResults(ruleBased, mlBased) {
-    const combined = {
-      critical: [...(ruleBased.critical || [])],
-      high: [...(ruleBased.high || [])],
-      medium: [...(ruleBased.medium || [])],
-      low: [...(ruleBased.low || [])]
-    };
+combineResults(ruleBased, mlBased) {
+  const combined = {
+    critical: [...(ruleBased.critical || [])],
+    high: [...(ruleBased.high || [])],
+    medium: [...(ruleBased.medium || [])],
+    low: [...(ruleBased.low || [])]
+  };
 
-    // Add ML results (avoid duplicates)
-    if (mlBased && !mlBased.message) {
-      Object.keys(mlBased).forEach(severity => {
+  // Add ML results (avoid duplicates)
+  if (mlBased && !mlBased.message) {
+    Object.keys(mlBased).forEach(severity => {
+      if (mlBased[severity] && Array.isArray(mlBased[severity])) {
         mlBased[severity].forEach(issue => {
           const exists = combined[severity].some(existing => 
             existing.file === issue.file && 
@@ -192,19 +193,22 @@ async mlAnalyze(projectData) {
             combined[severity].push(issue);
           }
         });
-      });
-    }
+      }
+    });
+  }
 
-    // Sort by file and line number
-    Object.keys(combined).forEach(severity => {
+  // Sort by file and line number
+  Object.keys(combined).forEach(severity => {
+    if (combined[severity] && Array.isArray(combined[severity])) {
       combined[severity].sort((a, b) => {
         if (a.file !== b.file) return a.file.localeCompare(b.file);
         return a.line - b.line;
       });
-    });
+    }
+  });
 
-    return combined;
-  }
+  return combined;
+}
 
   generateReport(results) {
     return this.reportGenerator.generate(results);
