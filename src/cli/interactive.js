@@ -16,11 +16,12 @@ class InteractiveCLI {
   async saveReport(report, projectPath) {
     const shouldSave = await this.rl.question('\n💾 Save report to file? (y/n): ');
     
-    if (shouldSave.toLowerCase() === 'y') {
+    // Check if shouldSave is defined before calling toLowerCase()
+    if (shouldSave && shouldSave.toLowerCase() === 'y') {
       const customPath = await this.rl.question('Enter custom path (press Enter for default): ');
       
       let reportPath;
-      if (customPath.trim()) {
+      if (customPath && customPath.trim()) {
         // Ensure .md extension
         if (!customPath.endsWith('.md')) {
           customPath += '.md';

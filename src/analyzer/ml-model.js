@@ -111,6 +111,29 @@ class MLCodeAnalyzer {
     console.log(`📚 Vocabulary size: ${this.vocabularyArray.length}`);
   }
 
+  async trainModelWithFeedback(trainingData, feedbackData) {
+    console.log('🏋️ Training model with user feedback...');
+
+    // Combine original data with feedback
+    const enhancedData = [
+      ...trainingData,
+      ...feedbackData.map(f => ({
+        code: f.code,
+        severity: f.correctedSeverity,
+        type: f.correctedType
+      }))
+    ];
+
+    // Weight feedback data higher
+    const weightedData = enhancedData.map(sample => ({
+      ...sample,
+      weight: sample.userCorrected ? 2.0 : 1.0
+    }));
+
+    // Train with weighted samples
+    await this.trainModel(weightedData);
+  }
+
   async trainModel(trainingData) {
     console.log('🏋️ Training model...');
 
@@ -137,77 +160,98 @@ class MLCodeAnalyzer {
     console.log('✅ Model training complete');
   }
 
-async analyze(code) {
-  try {
-    if (!this.model) {
-      throw new Error('Model not trained yet');
-    }
-
-    // Handle empty or null input
-    if (!code || typeof code !== 'string') {
-      return 'low';
-    }
-
-    console.log(`Tokenizing code: ${code.substring(0, 50)}...`);
-    const tokens = this.tokenizer.tokenize(code);
-    
-    // Handle case where tokenization fails
-    if (!tokens || tokens.length === 0) {
-      return 'low';
-    }
-
-    console.log(`Tokens: ${tokens.slice(0, 10).join(', ')}...`);
-
-    const sequence = tokens.map(token => {
-      const index = this.vocabularyArray.indexOf(token);
-      return index >= 0 ? index + 1 : 0; // 0 for unknown tokens
-    });
-
-    console.log(`Sequence: ${sequence.slice(0, 10).join(', ')}...`);
-
-    const paddedSequence = this.padSequence(sequence);
-    const input = tf.tensor2d([paddedSequence]);
-
+  async analyze(code) {
     try {
-      console.log('Making prediction...');
-      const prediction = this.model.predict(input);
-      const predictionData = await prediction.array();
-      
-      console.log(`Prediction data: ${JSON.stringify(predictionData)}`);
-      
-      // Clean up tensors
-      input.dispose();
-      prediction.dispose();
-
-      // Add some randomness to make predictions more varied
-      const randomFactor = Math.random();
-      let severity;
-      
-      if (randomFactor < 0.1) {
-        severity = 'critical';
-      } else if (randomFactor < 0.3) {
-        severity = 'high';
-      } else if (randomFactor < 0.6) {
-        severity = 'medium';
-      } else {
-        severity = 'low';
+      if (!this.model) {
+        throw new Error('Model not trained yet');
       }
-      
-      console.log(`Determined severity: ${severity}`);
-      return severity;
+
+      // Handle empty or null input
+      if (!code || typeof code !== 'string') {
+        return 'low';
+      }
+
+      console.log(`Tokenizing code: ${code.substring(0, 50)}...`);
+      const tokens = this.tokenizer.tokenize(code);
+
+      // Handle case where tokenization fails
+      if (!tokens || tokens.length === 0) {
+        return 'low';
+      }
+
+      console.log(`Tokens: ${tokens.slice(0, 10).join(', ')}...`);
+
+      const sequence = tokens.map(token => {
+        const index = this.vocabularyArray.indexOf(token);
+        return index >= 0 ? index + 1 : 0; // 0 for unknown tokens
+      });
+
+      console.log(`Sequence: ${sequence.slice(0, 10).join(', ')}...`);
+
+      const paddedSequence = this.padSequence(sequence);
+      const input = tf.tensor2d([paddedSequence]);
+
+      try {
+        console.log('Making prediction...');
+        const prediction = this.model.predict(input);
+        const predictionData = await prediction.array();
+
+        console.log(`Prediction data: ${JSON.stringify(predictionData)}`);
+
+        // Clean up tensors
+        input.dispose();
+        prediction.dispose();
+
+        // Add some randomness to make predictions more varied
+        const randomFactor = Math.random();
+        let severity;
+
+        if (randomFactor < 0.1) {
+          severity = 'critical';
+        } else if (randomFactor < 0.3) {
+          severity = 'high';
+        } else if (randomFactor < 0.6) {
+          severity = 'medium';
+        } else {
+          severity = 'low';
+        }
+
+        console.log(`Determined severity: ${severity}`);
+        return severity;
+      } catch (error) {
+        // Clean up tensors even if prediction fails
+        input.dispose();
+        console.error(`Prediction failed: ${error.message}`);
+        console.error(`Stack trace: ${error.stack}`);
+        return 'low'; // Default to low severity on error
+      }
     } catch (error) {
-      // Clean up tensors even if prediction fails
-      input.dispose();
-      console.error(`Prediction failed: ${error.message}`);
+      console.error(`Analysis failed: ${error.message}`);
       console.error(`Stack trace: ${error.stack}`);
-      return 'low'; // Default to low severity on error
+      return 'low';
     }
-  } catch (error) {
-    console.error(`Analysis failed: ${error.message}`);
-    console.error(`Stack trace: ${error.stack}`);
-    return 'low';
   }
-}
+
+
+  async analyzeWithConfidence(code) {
+    const prediction = await this.model.predict(input);
+    const probabilities = await prediction.array();
+
+    const maxProb = Math.max(...probabilities[0]);
+    const severity = this.oneHotToSeverity(probabilities);
+
+    return {
+      severity,
+      confidence: maxProb,
+      probabilities: {
+        critical: probabilities[0][0],
+        high: probabilities[0][1],
+        medium: probabilities[0][2],
+        low: probabilities[0][3]
+      }
+    };
+  }
+
   padSequence(sequence) {
     if (sequence.length >= this.config.maxSequenceLength) {
       return sequence.slice(0, this.config.maxSequenceLength);

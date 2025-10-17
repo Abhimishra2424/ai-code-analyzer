@@ -57,8 +57,8 @@ const CONFIG = {
         pattern: /eval\s*\(/g,
         severity: 'critical',
         message: 'Use of eval() function is dangerous',
-        category: 'security',
-        recommendation: 'Use JSON.parse() or alternative safe methods'
+        recommendation: 'Use JSON.parse() or alternative safe methods',
+        // No eval needed here
       },
       {
         pattern: /innerHTML\s*=/g,

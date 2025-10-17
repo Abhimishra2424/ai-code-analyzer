@@ -19,10 +19,10 @@ class CompleteCodeAnalyzer {
 
   async initialize() {
     console.log('🚀 Initializing Custom AI Analyzer...');
-    
+
     // Create necessary directories
     this.ensureDirectories();
-    
+
     // Try to load existing model
     try {
       if (fs.existsSync(CONFIG.model.modelPath)) {
@@ -40,10 +40,10 @@ class CompleteCodeAnalyzer {
 
     // Load training data
     this.dataGenerator.loadTrainingData(CONFIG.model.dataPath);
-    
+
     // Add manual examples
     this.dataGenerator.addManualExamples();
-    
+
     console.log('✅ AI Analyzer initialized');
   }
 
@@ -53,7 +53,7 @@ class CompleteCodeAnalyzer {
       path.dirname(CONFIG.model.dataPath),
       CONFIG.report.outputDir
     ];
-    
+
     dirs.forEach(dir => {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
@@ -72,10 +72,10 @@ class CompleteCodeAnalyzer {
     }
 
     console.log('🏋️ Training custom AI model...');
-    
+
     // Generate training data from project
     const trainingData = this.dataGenerator.generateFromProject(projectData);
-    
+
     if (this.dataGenerator.samples.length < 10) {
       console.log('⚠️ Not enough training data, adding more examples...');
       this.dataGenerator.addManualExamples();
@@ -83,20 +83,20 @@ class CompleteCodeAnalyzer {
 
     // Train the model
     await this.mlModel.trainModel(this.dataGenerator.samples);
-    
+
     // Save the model
     await this.mlModel.saveModel(CONFIG.model.modelPath);
-    
+
     // Save training data
     this.dataGenerator.saveTrainingData(CONFIG.model.dataPath);
-    
+
     this.isModelTrained = true;
     console.log('✅ Model training complete!');
   }
 
   async analyzeProject(projectData) {
     console.log('🔍 Analyzing project with custom AI...');
-    
+
     const results = {
       timestamp: new Date().toISOString(),
       summary: {
@@ -127,89 +127,110 @@ class CompleteCodeAnalyzer {
     return results;
   }
 
-async mlAnalyze(projectData) {
-  const issues = {
-    critical: [],
-    high: [],
-    medium: [],
-    low: []
-  };
+  async mlAnalyze(projectData) {
+    const issues = {
+      critical: [],
+      high: [],
+      medium: [],
+      low: []
+    };
 
-  console.log('Starting ML analysis...');
+    console.log('Starting ML analysis...');
 
-  for (const file of Object.values(projectData.files)) {
-    console.log(`Analyzing file: ${file.path}`);
-    const lines = file.content.split('\n');
-    
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (line.trim().length === 0) continue;
+    try {
+      for (const file of Object.values(projectData.files)) {
+        console.log(`Analyzing file: ${file.path}`);
 
-      try {
-        console.log(`Analyzing line ${i + 1}: ${line.substring(0, 50)}...`);
-        const severity = await this.mlModel.analyze(line);
-        
-        // Only add issues that are not low severity
-        if (severity && severity !== 'low') {
-          issues[severity].push({
-            file: file.path,
-            line: i + 1,
-            message: `ML detected ${severity} severity issue`,
-            code: line.trim(),
-            confidence: 'high',
-            source: 'ml'
-          });
+        // Check if file object has the expected properties
+        if (!file || !file.path || !file.content) {
+          console.warn('Skipping invalid file object');
+          continue;
         }
-      } catch (error) {
-        console.error(`Error analyzing line: ${error.message}`);
-        // Continue with next line instead of failing the entire analysis
+
+        const lines = file.content.split('\n');
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (line.trim().length === 0) continue;
+
+          try {
+            console.log(`Analyzing line ${i + 1}: ${line.substring(0, 50)}...`);
+            const severity = await this.mlModel.analyze(line);
+
+            // Only add issues that are not low severity
+            if (severity && typeof severity === 'string') {
+              const severityLower = severity.toLowerCase();
+
+              if (severityLower !== 'low') {
+                issues[severityLower].push({
+                  file: file.path,
+                  line: i + 1,
+                  message: `ML detected ${severityLower} severity issue`,
+                  code: line.trim(),
+                  confidence: 'high',
+                  source: 'ml'
+                });
+              }
+            }
+          } catch (error) {
+            console.error(`Error analyzing line: ${error.message}`);
+            // Continue with next line instead of failing the entire analysis
+          }
+        }
       }
+    } catch (error) {
+      console.error(`Error in ML analysis: ${error.message}`);
+      console.error(`Stack trace: ${error.stack}`);
     }
+
+    return issues;
   }
 
-  return issues;
-}
+  combineResults(ruleBased, mlBased) {
+    const combined = {
+      critical: [...(ruleBased.critical || [])],
+      high: [...(ruleBased.high || [])],
+      medium: [...(ruleBased.medium || [])],
+      low: [...(ruleBased.low || [])]
+    };
 
-combineResults(ruleBased, mlBased) {
-  const combined = {
-    critical: [...(ruleBased.critical || [])],
-    high: [...(ruleBased.high || [])],
-    medium: [...(ruleBased.medium || [])],
-    low: [...(ruleBased.low || [])]
-  };
+    // Add ML results (avoid duplicates)
+    if (mlBased && !mlBased.message) {
+      Object.keys(mlBased).forEach(severity => {
+        if (mlBased[severity] && Array.isArray(mlBased[severity])) {
+          mlBased[severity].forEach(issue => {
+            // Check if issue is valid
+            if (!issue || !issue.file || !issue.line) {
+              console.warn('Skipping invalid issue object');
+              return;
+            }
 
-  // Add ML results (avoid duplicates)
-  if (mlBased && !mlBased.message) {
-    Object.keys(mlBased).forEach(severity => {
-      if (mlBased[severity] && Array.isArray(mlBased[severity])) {
-        mlBased[severity].forEach(issue => {
-          const exists = combined[severity].some(existing => 
-            existing.file === issue.file && 
-            existing.line === issue.line &&
-            existing.code === issue.code
-          );
-          
-          if (!exists) {
-            combined[severity].push(issue);
-          }
+            const exists = combined[severity].some(existing =>
+              existing.file === issue.file &&
+              existing.line === issue.line &&
+              existing.code === issue.code
+            );
+
+            if (!exists) {
+              combined[severity].push(issue);
+            }
+          });
+        }
+      });
+    }
+
+    // Sort by file and line number
+    Object.keys(combined).forEach(severity => {
+      if (combined[severity] && Array.isArray(combined[severity])) {
+        combined[severity].sort((a, b) => {
+          if (a.file !== b.file) return a.file.localeCompare(b.file);
+          return a.line - b.line;
         });
       }
     });
+
+    return combined;
   }
-
-  // Sort by file and line number
-  Object.keys(combined).forEach(severity => {
-    if (combined[severity] && Array.isArray(combined[severity])) {
-      combined[severity].sort((a, b) => {
-        if (a.file !== b.file) return a.file.localeCompare(b.file);
-        return a.line - b.line;
-      });
-    }
-  });
-
-  return combined;
-}
-
   generateReport(results) {
     return this.reportGenerator.generate(results);
   }
@@ -218,11 +239,11 @@ combineResults(ruleBased, mlBased) {
   static async trainNewModel() {
     const analyzer = new CompleteCodeAnalyzer();
     await analyzer.initialize();
-    
+
     const projectPath = process.cwd();
     const projectData = await analyzer.scanProject(projectPath);
     await analyzer.trainModel(projectData);
-    
+
     console.log('✅ Model training complete!');
   }
 }
