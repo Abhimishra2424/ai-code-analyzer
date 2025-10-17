@@ -1,0 +1,216 @@
+{
+  "modelTopology": {
+    "class_name": "Sequential",
+    "config": {
+      "name": "sequential_1",
+      "layers": [
+        {
+          "class_name": "Embedding",
+          "config": {
+            "input_dim": 10000,
+            "output_dim": 128,
+            "embeddings_initializer": {
+              "class_name": "RandomUniform",
+              "config": { "minval": -0.05, "maxval": 0.05, "seed": null }
+            },
+            "embeddings_regularizer": null,
+            "activity_regularizer": null,
+            "embeddings_constraint": null,
+            "mask_zero": null,
+            "input_length": 100,
+            "name": "embedding",
+            "trainable": true,
+            "batch_input_shape": [null, 100]
+          }
+        },
+        {
+          "class_name": "LSTM",
+          "config": {
+            "name": "lstm_1",
+            "trainable": true,
+            "units": 64,
+            "activation": "tanh",
+            "recurrent_activation": "hard_sigmoid",
+            "use_bias": true,
+            "kernel_initializer": {
+              "class_name": "VarianceScaling",
+              "config": {
+                "scale": 1,
+                "mode": "fan_avg",
+                "distribution": "normal",
+                "seed": null
+              }
+            },
+            "recurrent_initializer": {
+              "class_name": "Orthogonal",
+              "config": { "gain": 1, "seed": null }
+            },
+            "bias_initializer": { "class_name": "Zeros", "config": {} },
+            "unit_forget_bias": null,
+            "kernel_regularizer": null,
+            "recurrent_regularizer": null,
+            "bias_regularizer": null,
+            "activity_regularizer": null,
+            "kernel_constraint": null,
+            "recurrent_constraint": null,
+            "bias_constraint": null,
+            "dropout": 0,
+            "recurrent_dropout": 0,
+            "implementation": null,
+            "return_sequences": true,
+            "return_state": false,
+            "go_backwards": false,
+            "stateful": false,
+            "unroll": false
+          }
+        },
+        {
+          "class_name": "Dropout",
+          "config": {
+            "rate": 0.2,
+            "noise_shape": null,
+            "seed": null,
+            "name": "dropout_1",
+            "trainable": true
+          }
+        },
+        {
+          "class_name": "LSTM",
+          "config": {
+            "name": "lstm_2",
+            "trainable": true,
+            "units": 32,
+            "activation": "tanh",
+            "recurrent_activation": "hard_sigmoid",
+            "use_bias": true,
+            "kernel_initializer": {
+              "class_name": "VarianceScaling",
+              "config": {
+                "scale": 1,
+                "mode": "fan_avg",
+                "distribution": "normal",
+                "seed": null
+              }
+            },
+            "recurrent_initializer": {
+              "class_name": "Orthogonal",
+              "config": { "gain": 1, "seed": null }
+            },
+            "bias_initializer": { "class_name": "Zeros", "config": {} },
+            "unit_forget_bias": null,
+            "kernel_regularizer": null,
+            "recurrent_regularizer": null,
+            "bias_regularizer": null,
+            "activity_regularizer": null,
+            "kernel_constraint": null,
+            "recurrent_constraint": null,
+            "bias_constraint": null,
+            "dropout": 0,
+            "recurrent_dropout": 0,
+            "implementation": null,
+            "return_sequences": false,
+            "return_state": false,
+            "go_backwards": false,
+            "stateful": false,
+            "unroll": false
+          }
+        },
+        {
+          "class_name": "Dropout",
+          "config": {
+            "rate": 0.2,
+            "noise_shape": null,
+            "seed": null,
+            "name": "dropout_2",
+            "trainable": true
+          }
+        },
+        {
+          "class_name": "Dense",
+          "config": {
+            "units": 16,
+            "activation": "relu",
+            "use_bias": true,
+            "kernel_initializer": {
+              "class_name": "VarianceScaling",
+              "config": {
+                "scale": 1,
+                "mode": "fan_avg",
+                "distribution": "normal",
+                "seed": null
+              }
+            },
+            "bias_initializer": { "class_name": "Zeros", "config": {} },
+            "kernel_regularizer": null,
+            "bias_regularizer": null,
+            "activity_regularizer": null,
+            "kernel_constraint": null,
+            "bias_constraint": null,
+            "name": "dense_1",
+            "trainable": true
+          }
+        },
+        {
+          "class_name": "Dense",
+          "config": {
+            "units": 4,
+            "activation": "softmax",
+            "use_bias": true,
+            "kernel_initializer": {
+              "class_name": "VarianceScaling",
+              "config": {
+                "scale": 1,
+                "mode": "fan_avg",
+                "distribution": "normal",
+                "seed": null
+              }
+            },
+            "bias_initializer": { "class_name": "Zeros", "config": {} },
+            "kernel_regularizer": null,
+            "bias_regularizer": null,
+            "activity_regularizer": null,
+            "kernel_constraint": null,
+            "bias_constraint": null,
+            "name": "output",
+            "trainable": true
+          }
+        }
+      ]
+    },
+    "keras_version": "tfjs-layers 4.22.0",
+    "backend": "tensor_flow.js"
+  },
+  "weightsManifest": [
+    {
+      "paths": ["weights.bin"],
+      "weights": [
+        {
+          "name": "embedding/embeddings",
+          "shape": [10000, 128],
+          "dtype": "float32"
+        },
+        { "name": "lstm_1/kernel", "shape": [128, 256], "dtype": "float32" },
+        {
+          "name": "lstm_1/recurrent_kernel",
+          "shape": [64, 256],
+          "dtype": "float32"
+        },
+        { "name": "lstm_1/bias", "shape": [256], "dtype": "float32" },
+        { "name": "lstm_2/kernel", "shape": [64, 128], "dtype": "float32" },
+        {
+          "name": "lstm_2/recurrent_kernel",
+          "shape": [32, 128],
+          "dtype": "float32"
+        },
+        { "name": "lstm_2/bias", "shape": [128], "dtype": "float32" },
+        { "name": "dense_1/kernel", "shape": [32, 16], "dtype": "float32" },
+        { "name": "dense_1/bias", "shape": [16], "dtype": "float32" },
+        { "name": "output/kernel", "shape": [16, 4], "dtype": "float32" },
+        { "name": "output/bias", "shape": [4], "dtype": "float32" }
+      ]
+    }
+  ],
+  "format": "layers-model",
+  "generatedBy": "TensorFlow.js tfjs-layers v4.22.0",
+  "convertedBy": null
+}
